@@ -1,7 +1,7 @@
-"""Training driver for MuSViT-backbone Faster R-CNN object detection.
+"""Train Faster R-CNN, FCOS, RetinaNet, or Deformable DETR on MuSViT.
 
-Builds a Faster R-CNN whose backbone is a MuSViT ViT (fully fine-tuned, frozen,
-or LoRA-adapted) and trains it on a COCO-format detection dataset. The public
+Each detector shares the MuSViT ViT backbone (fully fine-tuned, frozen, or
+LoRA-adapted) and is trained on a COCO-format detection dataset. The public
 entry point is :func:`train`; the ``__main__`` guard lets the module be run
 directly, but the canonical way is ``musvit object-detection``.
 
@@ -16,7 +16,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from .data import CocoDetectionDataset, collate_fn
-from .models.detector_factory import build_detector
+from .models.detector_factory import ARCHITECTURES, build_detector
 from .models.token_grid import set_model_fixed_size_and_resize_pe
 
 
@@ -42,7 +42,11 @@ def _apply_finetuning(model, mode):
 
         cfg = LoraConfig(
             r=8, lora_alpha=16, lora_dropout=0.1, bias="none",
-            target_modules=["query", "key", "value"], use_rslora=True,
+            # Transformers 4 uses query/key/value; newer releases use *_proj.
+            target_modules=[
+                "query", "key", "value", "q_proj", "k_proj", "v_proj",
+            ],
+            use_rslora=True,
         )
         # Wrapping keeps the module path under ``backbone.core.vit`` so the
         # optimizer's backbone param-group still captures the LoRA adapters.
@@ -68,7 +72,7 @@ def _build_optimizer(model, defaults, lr_backbone, lr_head, weight_decay):
 def _validation_loss(model, loader, device):
     """Mean total loss over the val set.
 
-    Faster R-CNN only returns the loss dict in ``train`` mode, so we switch the
+    Detectors only return the loss dict in ``train`` mode, so we switch the
     model to train mode (under ``no_grad``) purely to read the losses; this is a
     cheap proxy for validation quality (full mAP would need ``pycocotools``).
     """
@@ -110,7 +114,8 @@ def train(args):
         vit_small_model_path=args.vit_small_model_path,
         vit_base_model_path=args.vit_base_model_path,
         hf_token=args.hf_token, out_channels=args.out_channels,
-        fixed_size=args.fixed_size,
+        fixed_size=args.fixed_size, architecture=args.architecture,
+        detr_num_queries=args.detr_num_queries,
     )
     # Keep the detector's input size aligned with MuSViT's fixed token grid.
     set_model_fixed_size_and_resize_pe(model, args.model, target_tokens=args.target_tokens)
@@ -196,6 +201,11 @@ def _build_arg_parser():
     p = argparse.ArgumentParser(
         description="Train a MuSViT-backbone Faster R-CNN for object detection.")
     p.add_argument("--model", default="musvit_base", choices=["musvit_small", "musvit_base"])
+    p.add_argument("--architecture", default="faster_rcnn", choices=ARCHITECTURES)
+    p.add_argument(
+        "--detr_num_queries", type=int, default=2000,
+        help="Deformable DETR queries and hard per-image detection limit.",
+    )
     p.add_argument("--train_images", required=True, help="Directory with training images.")
     p.add_argument("--train_ann", required=True, help="COCO-format training annotations JSON.")
     p.add_argument("--val_images", default=None)
