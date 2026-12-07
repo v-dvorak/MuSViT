@@ -1,4 +1,4 @@
-"""Train Faster R-CNN, FCOS, RetinaNet, or Deformable DETR on MuSViT.
+"""Train Faster R-CNN, FCOS, RetinaNet, Deformable DETR, or YOLO26 on MuSViT.
 
 Each detector shares the MuSViT ViT backbone (fully fine-tuned, frozen, or
 LoRA-adapted) and is trained on a COCO-format detection dataset. The public
@@ -115,7 +115,7 @@ def train(args):
         vit_base_model_path=args.vit_base_model_path,
         hf_token=args.hf_token, out_channels=args.out_channels,
         fixed_size=args.fixed_size, architecture=args.architecture,
-        detr_num_queries=args.detr_num_queries,
+        detr_num_queries=args.detr_num_queries, epochs=args.epochs,
     )
     # Keep the detector's input size aligned with MuSViT's fixed token grid.
     set_model_fixed_size_and_resize_pe(model, args.model, target_tokens=args.target_tokens)
@@ -167,6 +167,11 @@ def train(args):
             n += 1
 
         train_loss = running / max(n, 1)
+        # YOLO26 progressively shifts loss weight from one-to-many to the
+        # NMS-free one-to-one branch. Other detectors do not expose this hook.
+        update_loss_schedule = getattr(model, "update_loss_schedule", None)
+        if update_loss_schedule is not None:
+            update_loss_schedule(epoch)
         log = {"epoch": epoch, "train_loss": train_loss}
         msg = (f"Epoch [{epoch}/{args.epochs}] train_loss {train_loss:.4f} "
                f"({(time.time() - t0) / 60:.1f} min)")

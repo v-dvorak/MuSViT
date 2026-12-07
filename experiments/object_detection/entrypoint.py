@@ -39,7 +39,7 @@ def run(train_images: str, train_ann: str, model: str = "musvit_base",
         epochs, batch_size, lr_backbone, lr_head, weight_decay: optimisation knobs.
         fixed_size, target_tokens: enforce MuSViT's square input / token grid.
         out_channels: FPN channel width.
-        architecture: "faster_rcnn", "fcos", "retinanet", or "deformable_detr".
+        architecture: "faster_rcnn", "fcos", "retinanet", "deformable_detr", or "yolo26".
         detr_num_queries: DETR object queries and hard per-image detection cap.
         out_dir: checkpoint directory (relative to this experiment folder).
         from_checkpoint: resume from a ``ckpt-*.pt`` file.

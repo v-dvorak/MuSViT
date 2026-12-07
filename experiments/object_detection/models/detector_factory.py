@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-ARCHITECTURES = ("faster_rcnn", "fcos", "retinanet", "deformable_detr")
+ARCHITECTURES = ("faster_rcnn", "fcos", "retinanet", "deformable_detr", "yolo26")
 
 
 def build_detector(
@@ -15,8 +15,8 @@ def build_detector(
         kind: MuSViT size (``musvit_small`` or ``musvit_base``).
         num_classes: Number of classes including background.
         **kwargs: ``architecture`` selects faster_rcnn (the backward-compatible
-            default), fcos, retinanet, or deformable_detr. Other arguments select
-            checkpoint paths, FPN width, input size, and DETR query count.
+            default), fcos, retinanet, deformable_detr, or yolo26. Other arguments
+            select checkpoint paths, FPN width, input size, and DETR query count.
     """
     kind = kind.lower()
     if kind not in ("musvit_small", "musvit_base"):
@@ -48,6 +48,13 @@ def build_detector(
         from .musvit_dense import build_model_musvit_dense
 
         model = build_model_musvit_dense(architecture=architecture, **model_kwargs)
+    elif architecture == "yolo26":
+        from .musvit_yolo import build_model_musvit_yolo26
+
+        model = build_model_musvit_yolo26(
+            **model_kwargs,
+            epochs=kwargs.get("epochs", 50),
+        )
     else:
         from .musvit_detr import build_model_musvit_detr
 
